@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2CAB HHC Formation Tracker</title>
+
+    <!-- 즐겨찾기(파비콘) 및 iOS 홈 화면 아이콘 설정 -->
+    <link rel="icon" type="image/png" href="logo.png" id="favicon-link">
+    <link rel="apple-touch-icon" sizes="180x180" href="logo.png" id="apple-touch-icon-link">
+    <meta name="apple-mobile-web-app-title" content="2CAB HHC">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0A0A0C" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard Variable', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'Apple SD Gothic Neo', 'Noto Sans KR', 'sans-serif'],
+                    },
+                    colors: {
+                        surface: { light: '#F2F4F6', dark: '#0A0A0C' },
+                        card: { light: '#FFFFFF', dark: '#151519' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Pretendard Font & Phosphor Icons -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        input, textarea, select {
+            user-select: text;
+        }
+        /* 모바일(특히 iOS Safari) date input 가로 삐져나옴 방지 */
+        input[type="date"] {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            -webkit-appearance: none;
+            appearance: none;
+            overflow: hidden;
+            display: block;
+        }
+        body {
+            font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+            overscroll-behavior-y: none;
+        }
+        .glass-header {
+            background: rgba(242, 244, 246, 0.86);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+        .dark .glass-header {
+            background: rgba(10, 10, 12, 0.86);
+        }
+        .glass-bar {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+        .dark .glass-bar {
+            background: rgba(21, 21, 25, 0.92);
+        }
+        .member-card {
+            transition: transform 0.12s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease, border-color 0.2s ease, opacity 0.15s ease;
+        }
+        .member-card:active:not(.dragging) {
+            transform: scale(0.965);
+        }
+        .member-card.dragging {
+            opacity: 0.45;
+            transform: scale(0.98);
+        }
+        .member-card.drag-over {
+            border-color: #6366F1 !important;
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .pb-safe {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body class="bg-surface-light dark:bg-surface-dark text-zinc-900 dark:text-zinc-100 min-h-screen transition-colors duration-200 pb-28">
+
+    <!-- 상단 Sticky 대시보드 헤더 -->
+    <header class="sticky top-0 z-30 glass-header border-b border-zinc-200/75 dark:border-zinc-800/80 px-3.5 pt-3 pb-3">
+        <div class="max-w-md mx-auto">
+            <!-- 상단 브랜드 및 유틸리티 버튼 -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <!-- 부대 로고 엠블럼 (logo.png 로드 실패 시 Talon 2 인라인 SVG 폴백) -->
+                    <div class="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-zinc-800 border border-zinc-300/80 dark:border-zinc-700 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                        <img id="headerLogoImg" src="logo.png" alt="2CAB HHC Logo" class="w-full h-full object-cover" onerror="this.classList.add('hidden'); document.getElementById('headerLogoFallback').classList.remove('hidden');">
+                        <svg id="headerLogoFallback" class="hidden w-7 h-7" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="2nd Combat Aviation Brigade Talon Emblem">
+                            <path d="M9 11H55V32C55 45.5 44 54.5 32 59.5C20 54.5 9 45.5 9 32V11Z" fill="#18181B" stroke="#FACC15" stroke-width="2.5"/>
+                            <path d="M11 13H53V23.5H11V13Z" fill="#B91C1C"/>
+                            <circle cx="21" cy="18.5" r="2" fill="#FFFFFF"/>
+                            <circle cx="26.5" cy="18.5" r="2" fill="#FFFFFF"/>
+                            <circle cx="32" cy="18.5" r="2.2" fill="#FFFFFF"/>
+                            <circle cx="37.5" cy="18.5" r="2" fill="#FFFFFF"/>
+                            <circle cx="43" cy="18.5" r="2" fill="#FFFFFF"/>
+                            <path d="M32 25C26.5 25 22.5 29 22.5 34.5C22.5 36.8 23.6 38.8 25.2 40L32 36.8L38.8 40C40.4 38.8 41.5 36.8 41.5 34.5C41.5 29 37.5 25 32 25Z" fill="#F4F4F5"/>
+                            <path d="M29 32.5L32 36.8L35 32.5H29Z" fill="#FACC15"/>
+                            <text x="32" y="52" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="900">2</text>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                            <h1 class="text-base font-extrabold tracking-tight text-zinc-900 dark:text-white truncate">2CAB HHC</h1>
+                        </div>
+                        <p id="currentDateText" class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate mt-0.5"></p>
+                    </div>
+                </div>
+
+                <!-- 우측 액션 버튼들 -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openAlertModal()" class="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-300/70 dark:hover:bg-zinc-700 transition flex items-center gap-1" title="알림 및 로고 설정">
+                        <i id="alertBellIcon" class="ph-fill ph-bell-ringing text-xs text-emerald-500"></i>
+                        <span id="liveClockText">20:55</span>
+                    </button>
+                    <button id="reorderToggleBtn" onclick="toggleReorderMode()" class="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-300/70 dark:hover:bg-zinc-700 transition flex items-center gap-1" title="인원 순서 편집">
+                        <i class="ph-bold ph-arrows-down-up text-xs"></i>
+                        <span id="reorderBtnText">순서 편집</span>
+                    </button>
+                    <button id="manageToggleBtn" onclick="toggleManageMode()" class="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-300/70 dark:hover:bg-zinc-700 transition flex items-center gap-1" title="인원 수정/삭제">
+                        <i class="ph-bold ph-sliders-horizontal text-xs"></i>
+                        <span id="manageBtnText">관리</span>
+                    </button>
+                    <button id="themeToggleBtn" onclick="toggleTheme()" class="w-8 h-8 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center hover:bg-zinc-300/70 dark:hover:bg-zinc-700 transition" title="테마 전환">
+                        <i id="themeIcon" class="ph-fill ph-moon text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 상태 요약 4칸 -->
+            <div class="grid grid-cols-4 gap-2 mb-2.5">
+                <div class="bg-white/90 dark:bg-zinc-900/90 rounded-2xl p-2 border border-zinc-200/60 dark:border-zinc-800 text-center shadow-sm">
+                    <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">총원</div>
+                    <div id="statTotal" class="text-base font-extrabold text-zinc-900 dark:text-white leading-tight mt-0.5">0</div>
+                </div>
+                <div class="bg-emerald-50/90 dark:bg-emerald-500/10 rounded-2xl p-2 border border-emerald-200/60 dark:border-emerald-500/20 text-center shadow-sm">
+                    <div class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">현재원</div>
+                    <div id="statPresent" class="text-base font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight mt-0.5">0</div>
+                </div>
+                <div class="bg-amber-50/90 dark:bg-amber-500/10 rounded-2xl p-2 border border-amber-200/60 dark:border-amber-500/20 text-center shadow-sm">
+                    <div class="text-[10px] font-semibold text-amber-700 dark:text-amber-400">열외</div>
+                    <div id="statExcused" class="text-base font-extrabold text-amber-600 dark:text-amber-400 leading-tight mt-0.5">0</div>
+                </div>
+                <div class="bg-rose-50/90 dark:bg-rose-500/10 rounded-2xl p-2 border border-rose-200/60 dark:border-rose-500/20 text-center shadow-sm">
+                    <div class="text-[10px] font-semibold text-rose-700 dark:text-rose-400">대기</div>
+                    <div id="statAbsent" class="text-base font-extrabold text-rose-600 dark:text-rose-400 leading-tight mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- 출석률 진행 바 (열외 제외 기준) -->
+            <div class="flex items-center gap-2">
+                <div class="flex-1 h-2 bg-zinc-200/80 dark:bg-zinc-800 rounded-full overflow-hidden">
+                    <div id="progressPresent" class="h-full bg-emerald-500 transition-all duration-300 ease-out" style="width: 0%"></div>
+                </div>
+                <span id="progressText" class="text-[11px] font-extrabold text-zinc-700 dark:text-zinc-300 w-10 text-right">0%</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 인원 그리드 -->
+    <main class="max-w-md mx-auto px-3.5 pt-3">
+        <!-- 순서 편집 모드 배너 -->
+        <div id="reorderBanner" class="hidden mb-3 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-medium flex items-center justify-between">
+            <span><i class="ph-bold ph-arrows-down-up mr-1"></i>순서 편집: 드래그 또는 ↑↓ 버튼으로 이동</span>
+            <button onclick="toggleReorderMode()" class="underline font-bold">완료</button>
+        </div>
+
+        <!-- 관리 모드 배너 -->
+        <div id="manageBanner" class="hidden mb-3 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200/70 dark:border-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-medium flex items-center justify-between">
+            <span><i class="ph-fill ph-pencil-simple mr-1"></i>관리 모드: 연필(수정) · ×(삭제)</span>
+            <button onclick="toggleManageMode()" class="underline font-bold">완료</button>
+        </div>
+
+        <!-- 2열 컴팩트 카드 그리드 -->
+        <div id="rosterGrid" class="grid grid-cols-2 gap-2"></div>
+
+        <!-- 빈 명단 안내 -->
+        <div id="emptyState" class="hidden py-16 text-center">
+            <i class="ph ph-users text-4xl text-zinc-300 dark:text-zinc-700 mb-2"></i>
+            <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">등록된 인원이 없습니다.</p>
+            <button onclick="openAddModal()" class="mt-3 px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold">인원 추가하기</button>
+        </div>
+    </main>
+
+    <!-- 하단 고정 액션 바 -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 glass-bar border-t border-zinc-200/75 dark:border-zinc-800/80 px-3.5 py-2.5 pb-safe">
+        <div class="max-w-md mx-auto flex items-center gap-1.5">
+            <button onclick="openTimeTreeModal()" class="flex-1 py-2.5 px-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800/90 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-[11px] font-bold flex items-center justify-center gap-1 transition border border-zinc-200/60 dark:border-zinc-700/60">
+                <i class="ph-fill ph-calendar-check text-sm text-amber-500"></i>
+                <span>일정 불러오기</span>
+            </button>
+            <button onclick="openAddModal()" class="py-2.5 px-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800/90 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-[11px] font-bold flex items-center justify-center gap-1 transition border border-zinc-200/60 dark:border-zinc-700/60" title="인원 추가">
+                <i class="ph-bold ph-user-plus text-sm text-emerald-600 dark:text-emerald-400"></i>
+                <span>추가</span>
+            </button>
+            <button onclick="openResetModal()" class="py-2.5 px-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800/90 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-[11px] font-bold flex items-center justify-center gap-1 transition border border-zinc-200/60 dark:border-zinc-700/60" title="초기화">
+                <i class="ph-bold ph-arrow-counter-clockwise text-sm"></i>
+                <span>초기화</span>
+            </button>
+            <button onclick="copyReport()" class="flex-[1.05] py-2.5 px-2.5 rounded-2xl bg-zinc-900 dark:bg-white hover:opacity-90 text-white dark:text-zinc-900 text-[11px] font-bold flex items-center justify-center gap-1 transition shadow-sm">
+                <i class="ph-bold ph-copy text-sm"></i>
+                <span>보고 복사</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 1. 인원 추가 / 정보 수정 모달 -->
+    <div id="memberFormModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+            <div class="flex items-center justify-between mb-3">
+                <h2 id="memberFormTitle" class="text-base font-extrabold text-zinc-900 dark:text-white">새 인원 추가</h2>
+                <button onclick="closeModal('memberFormModal')" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"><i class="ph-bold ph-x"></i></button>
+            </div>
+            <div class="space-y-3 mb-4 w-full min-w-0">
+                <div class="w-full min-w-0">
+                    <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">이름 (추가 시 쉼표로 복수 입력 가능)</label>
+                    <input type="text" id="formMemberName" placeholder="예: 홍길동" class="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="w-full min-w-0">
+                    <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">직책 (Role)</label>
+                    <input type="text" id="formMemberRole" placeholder="예: S-3, SUPPLY, PAO" class="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0 overflow-hidden">
+                    <div class="w-full min-w-0 overflow-hidden">
+                        <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">입대일 (자동 진급 기준)</label>
+                        <input type="date" id="formMemberEnlistDate" onchange="onFormDatesChange(false)" class="w-full max-w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="w-full min-w-0 overflow-hidden">
+                        <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">전역 예정일 (자동 계산)</label>
+                        <input type="date" id="formMemberDischargeDate" onchange="onFormDatesChange(true)" class="w-full max-w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700/70">
+                    <span class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">현재 기준 예상 계급</span>
+                    <span id="formRankPreview" class="px-2 py-0.5 rounded text-[11px] font-extrabold border">이병</span>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeModal('memberFormModal')" class="flex-1 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-bold">취소</button>
+                <button onclick="saveMemberForm()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 열외 사유 편집 모달 -->
+    <div id="reasonModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800">
+            <div class="flex items-center justify-between mb-1">
+                <h2 class="text-base font-extrabold text-zinc-900 dark:text-white"><span id="reasonMemberName"></span> 열외 사유</h2>
+                <button onclick="closeModal('reasonModal')" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"><i class="ph-bold ph-x"></i></button>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-3">빠른 태그를 선택하거나 직접 입력하세요.</p>
+            <div class="flex flex-wrap gap-1.5 mb-3">
+                <button onclick="setQuickReason('휴가')" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold">휴가</button>
+                <button onclick="setQuickReason('컴펜')" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold">컴펜</button>
+                <button onclick="setQuickReason('지역대 당직')" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold">지역대 당직</button>
+                <button onclick="setQuickReason('CQ')" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold">CQ</button>
+                <button onclick="setQuickReason('외진')" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold">외진</button>
+                <button onclick="setQuickReason('파견')" class="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold">파견</button>
+            </div>
+            <input type="text" id="reasonInput" placeholder="직접 입력 (예: 치과 외진)" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 mb-4" onkeydown="if(event.key==='Enter') saveReason()">
+            <div class="flex gap-2">
+                <button onclick="closeModal('reasonModal')" class="flex-1 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-bold">취소</button>
+                <button onclick="saveReason()" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. TimeTree 일정 붙여넣기 및 스크린샷 AI 분석 모달 -->
+    <div id="timeTreeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 max-h-[88vh] overflow-y-auto no-scrollbar">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-calendar-check text-xl text-amber-500"></i>
+                    <h2 class="text-base font-extrabold text-zinc-900 dark:text-white">일정 불러오기</h2>
+                </div>
+                <button onclick="closeModal('timeTreeModal')" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"><i class="ph-bold ph-x"></i></button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1 p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl mb-3">
+                <button id="tabImageBtn" onclick="switchTimeTreeTab('image')" class="py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm transition">스크린샷 AI 분석</button>
+                <button id="tabTextBtn" onclick="switchTimeTreeTab('text')" class="py-1.5 rounded-lg text-xs font-bold text-zinc-500 dark:text-zinc-400 transition">텍스트 붙여넣기</button>
+            </div>
+
+            <!-- 스크린샷 AI 분석 탭 -->
+            <div id="timeTreeImageTab">
+                <div class="mb-3">
+                    <label class="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">기준 날짜</label>
+                    <input type="date" id="targetDateInput" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <label for="screenshotInput" class="block w-full border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl p-4 text-center cursor-pointer hover:border-amber-400 dark:hover:border-amber-500 transition bg-zinc-50/70 dark:bg-zinc-800/40 mb-3">
+                    <i class="ph-fill ph-image text-2xl text-amber-500 mb-1"></i>
+                    <p class="text-xs font-bold text-zinc-700 dark:text-zinc-200">TimeTree 스크린샷 업로드</p>
+                    <p class="text-[11px] text-zinc-400 mt-0.5">휴가, 컴펜, 지역대 당직, CQ 자동 인식</p>
+                    <input type="file" id="screenshotInput" accept="image/*" class="hidden" onchange="handleScreenshotUpload(event)">
+                </label>
+
+                <div id="screenshotPreviewWrap" class="hidden mb-3 relative">
+                    <img id="screenshotPreviewImg" class="w-full max-h-44 object-cover rounded-xl border border-zinc-200 dark:border-zinc-700" alt="업로드된 스크린샷">
+                    <button onclick="clearScreenshot()" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center"><i class="ph-bold ph-x text-xs"></i></button>
+                </div>
+
+                <div id="aiLoading" class="hidden py-3 text-center">
+                    <div class="inline-block w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mb-1"></div>
+                    <p class="text-xs font-bold text-amber-600 dark:text-amber-400">AI가 스크린샷 일정을 분석 중입니다...</p>
+                </div>
+
+                <div id="aiResultWrap" class="hidden mb-3">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <p class="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">감지된 열외 인원 (<span id="aiMatchCount">0</span>명)</p>
+                        <span id="aiDetectedDateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"></span>
+                    </div>
+                    <div id="aiResultList" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button id="analyzeBtn" onclick="analyzeScreenshotWithAI()" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold disabled:opacity-40" disabled>AI 분석하기</button>
+                    <button id="applyAiBtn" onclick="applyDetectedSchedule()" class="hidden flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">선택 열외 적용</button>
+                </div>
+            </div>
+
+            <!-- 텍스트 붙여넣기 탭 -->
+            <div id="timeTreeTextTab" class="hidden">
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-2 leading-relaxed">
+                    복사한 일정을 붙여넣으면 이름과 사유를 감지해 <b>열외</b> 처리합니다.
+                </p>
+                <textarea id="timeTreeInput" rows="4" placeholder="예시:&#10;휴가: 양윤성, 박대혁&#10;컴펜: 윤정환&#10;지역대 당직: 김승현&#10;CQ - 심건우" class="w-full p-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 mb-3 resize-none"></textarea>
+                <div class="flex gap-2">
+                    <button onclick="closeModal('timeTreeModal')" class="flex-1 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-bold">취소</button>
+                    <button onclick="applyTimeTreeSchedule()" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-bold">자동 열외 적용</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 전체 대기 초기화 모달 -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800">
+            <h2 class="text-base font-extrabold text-zinc-900 dark:text-white mb-1">상태 초기화</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-4">모든 인원의 상태를 초기화할까요?</p>
+            <div class="space-y-2">
+                <button onclick="resetAllStatuses('absent')" class="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold transition">전원 '대기'로 초기화</button>
+                <button onclick="resetAllStatuses('present')" class="w-full py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition">전원 '출석'으로 초기화</button>
+                <button onclick="closeModal('resetModal')" class="w-full py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 text-xs font-bold transition">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 알림 설정 & 부대 로고 모달 -->
+    <div id="alertModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-base font-extrabold text-zinc-900 dark:text-white">알림 및 로고 설정</h2>
+                <button onclick="closeModal('alertModal')" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"><i class="ph-bold ph-x"></i></button>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-3">
+                매일 <b>20:55</b> Parade-rest 알림과 <b>20:59</b> 대기 인원 알림을 자동으로 띄웁니다.
+            </p>
+            <div class="space-y-2 mb-4">
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 cursor-pointer">
+                    <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200">자동 알림 활성화</span>
+                    <input type="checkbox" id="alertEnabledToggle" onchange="toggleAutoAlerts(this.checked)" class="w-4 h-4 accent-emerald-600">
+                </label>
+                <button onclick="requestNotifPermission()" class="w-full py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 text-xs font-bold transition">브라우저 알림 권한 요청</button>
+                <label for="logoUploadInput" class="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold transition cursor-pointer">
+                    <i class="ph-bold ph-image-square"></i>
+                    <span>로고 변경 (파비콘/헤더)</span>
+                    <input type="file" id="logoUploadInput" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                </label>
+            </div>
+            <p class="text-[11px] font-bold text-zinc-400 mb-2">알림 테스트</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeModal('alertModal'); triggerParadeRestAlert(true);" class="py-2 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-bold">20:55 테스트</button>
+                <button onclick="closeModal('alertModal'); triggerPendingAlert(true);" class="py-2 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold">20:59 테스트</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. 인앱 정기/테스트 알림 팝업 모달 -->
+    <div id="inAppAlertModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-3xl p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 text-center">
+            <div id="inAppAlertIcon" class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                <i class="ph-fill ph-bell-ringing"></i>
+            </div>
+            <h3 id="inAppAlertTitle" class="text-base font-extrabold text-zinc-900 dark:text-white mb-1.5">알림</h3>
+            <p id="inAppAlertBody" class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line mb-4"></p>
+            <button onclick="closeModal('inAppAlertModal')" class="w-full py-2.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold">확인</button>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div class="px-4 py-2 rounded-full bg-zinc-900/95 dark:bg-white/95 text-white dark:text-zinc-900 text-xs font-bold shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+            <i class="ph-fill ph-check-circle text-emerald-400 dark:text-emerald-600 text-sm"></i>
+            <span id="toastMessage">완료되었습니다</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 초기 부대 인원 명단 (직책, 입대일 및 전역 예정일 포함)
+         * 육군 자동 진급/전역 기준: 입대일 +3개월 일병, +9개월 상병, +15개월 병장, +18개월(-1일) 전역
+         */
+        const INITIAL_ROSTER = [
+            { name: "윤정환", role: "PAO", enlistDate: "2025-07-07", dischargeDate: "2027-01-06" },
+            { name: "박대혁", role: "S-2", enlistDate: "2025-08-04", dischargeDate: "2027-02-02" },
+            { name: "정효록", role: "SURGEON CELL", enlistDate: "2025-09-01", dischargeDate: "2027-02-28" },
+            { name: "김승현", role: "SUPPLY", enlistDate: "2025-09-01", dischargeDate: "2027-02-28" },
+            { name: "정승우", role: "CHAPLAIN", enlistDate: "2025-09-01", dischargeDate: "2027-02-28" },
+            { name: "나충환", role: "S-6", enlistDate: "2025-10-13", dischargeDate: "2027-04-12" },
+            { name: "이준구", role: "RSO", enlistDate: "2025-10-13", dischargeDate: "2027-04-12" },
+            { name: "조성윤", role: "PAC", enlistDate: "2025-10-13", dischargeDate: "2027-04-12" },
+            { name: "이기상", role: "S-3", enlistDate: "2025-11-10", dischargeDate: "2027-05-09" },
+            { name: "진현모", role: "S-1", enlistDate: "2025-11-10", dischargeDate: "2027-05-09" },
+            { name: "김인석", role: "LEGAL", enlistDate: "2025-12-15", dischargeDate: "2027-06-14" },
+            { name: "허예찬", role: "S-8", enlistDate: "2025-12-15", dischargeDate: "2027-06-14" },
+            { name: "박태일", role: "S-4", enlistDate: "2026-01-19", dischargeDate: "2027-07-18" },
+            { name: "양윤성", role: "Sr.KATUSA", enlistDate: "2026-01-19", dischargeDate: "2027-07-18" },
+            { name: "김겸", role: "S-6", enlistDate: "2026-03-23", dischargeDate: "2027-09-22" },
+            { name: "차승기", role: "PAO", enlistDate: "2026-04-27", dischargeDate: "2027-10-26" },
+            { name: "허채원", role: "PAC", enlistDate: "2026-04-27", dischargeDate: "2027-10-26" },
+            { name: "조성민", role: "SUPPLY", enlistDate: "2026-07-06", dischargeDate: "2028-01-05" },
+            { name: "이호준", role: "PAO", enlistDate: "2026-08-24", dischargeDate: "2028-02-23" },
+            // 12월 신병 (입대일 2026-10-19, 전역 예정일 2028-04-18)
+            { name: "안희재", role: "SURGEON CELL", enlistDate: "2026-10-19", dischargeDate: "2028-04-18" },
+            { name: "윤동석", role: "S3", enlistDate: "2026-10-19", dischargeDate: "2028-04-18" },
+            { name: "정지우", role: "S3", enlistDate: "2026-10-19", dischargeDate: "2028-04-18" },
+            { name: "심윤재", role: "CHAPLAIN", enlistDate: "2026-10-19", dischargeDate: "2028-04-18" },
+            { name: "심건우", role: "S2", enlistDate: "2026-10-19", dischargeDate: "2028-04-18" },
+            { name: "박시우", role: "SUPPLY", enlistDate: "2026-10-19", dischargeDate: "2028-04-18" }
+        ];
+
+        const STORAGE_KEY = '2cab_hhc_roster_v4';
+        const THEME_KEY = '2cab_hhc_theme_v1';
+        const ALERT_KEY = '2cab_hhc_alerts_v1';
+        const LOGO_KEY = '2cab_hhc_logo_v1';
+
+        let roster = [];
+        let isManageMode = false;
+        let isReorderMode = false;
+        let dragSrcIndex = null;
+        let currentReasonId = null;
+        let currentEditingMemberId = null;
+        let manualDischargeOverride = false;
+        let toastTimer = null;
+        let autoAlertsEnabled = true;
+        let lastTriggeredMinute = '';
+        let uploadedImageBase64 = '';
+        let uploadedImageMime = 'image/jpeg';
+        let detectedSchedules = [];
+
+        window.onload = function () {
+            initTheme();
+            loadCustomLogo();
+            loadRoster();
+            initAlerts();
+            updateDateText();
+            renderRoster();
+
+            setInterval(checkScheduledAlerts, 1000);
+            checkScheduledAlerts();
+
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+                if (!localStorage.getItem(THEME_KEY)) {
+                    applyTheme(e.matches ? 'dark' : 'light');
+                }
+            });
+        };
+
+        /**
+         * 날짜 계산 유틸리티 (입대일 기준 +N개월, +D일)
+         */
+        function addMonthsAndDays(dateStr, monthsToAdd, daysToAdd = 0) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return '';
+            const d = new Date(parts[0], parts[1] - 1 + monthsToAdd, parts[2]);
+            if (daysToAdd !== 0) d.setDate(d.getDate() + daysToAdd);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const dt = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${dt}`;
+        }
+
+        function computeExpectedDischargeDate(enlistDateStr) {
+            return addMonthsAndDays(enlistDateStr, 18, -1);
+        }
+
+        /**
+         * 육군 18개월 진급 및 전역 자동 계산
+         * (3개월차 일병, 9개월차 상병, 15개월차 병장, 18개월차/전역일 전역)
+         */
+        function computeRank(member, nowDate = new Date()) {
+            const enlistStr = member.enlistDate || '2026-10-19';
+            const enlistParts = enlistStr.split('-').map(Number);
+            if (enlistParts.length !== 3 || enlistParts.some(isNaN)) return '이병';
+
+            const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+            const toDateStart = (s) => {
+                const [y, m, d] = s.split('-').map(Number);
+                return new Date(y, m - 1, d);
+            };
+
+            const dischargeStr = member.dischargeDate || computeExpectedDischargeDate(enlistStr);
+            if (dischargeStr && todayStart >= toDateStart(dischargeStr)) return '전역';
+            if (todayStart >= toDateStart(addMonthsAndDays(enlistStr, 15, 0))) return '병장';
+            if (todayStart >= toDateStart(addMonthsAndDays(enlistStr, 9, 0))) return '상병';
+            if (todayStart >= toDateStart(addMonthsAndDays(enlistStr, 3, 0))) return '일병';
+            return '이병';
+        }
+
+        function getRankBadgeStyle(rank) {
+            switch (rank) {
+                case '전역':
+                    return 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-400/40';
+                case '병장':
+                    return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30';
+                case '상병':
+                    return 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30';
+                case '일병':
+                    return 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30';
+                default:
+                    return 'bg-zinc-200/85 dark:bg-zinc-700/75 text-zinc-700 dark:text-zinc-300 border-zinc-300/80 dark:border-zinc-600';
+            }
+        }
+
+        // 부대 로고 관리
+        function loadCustomLogo() {
+            try {
+                const savedLogo = localStorage.getItem(LOGO_KEY);
+                if (savedLogo) applyLogoDataUrl(savedLogo);
+            } catch (e) {}
+        }
+
+        function applyLogoDataUrl(dataUrl) {
+            const img = document.getElementById('headerLogoImg');
+            const fallback = document.getElementById('headerLogoFallback');
+            const favicon = document.getElementById('favicon-link');
+            const appleIcon = document.getElementById('apple-touch-icon-link');
+            if (img && fallback) {
+                img.src = dataUrl;
+                img.classList.remove('hidden');
+                fallback.classList.add('hidden');
+            }
+            if (favicon) favicon.href = dataUrl;
+            if (appleIcon) appleIcon.href = dataUrl;
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const dataUrl = e.target.result;
+                applyLogoDataUrl(dataUrl);
+                try {
+                    if (dataUrl.length < 2 * 1024 * 1024) {
+                        localStorage.setItem(LOGO_KEY, dataUrl);
+                        showToast('부대 로고가 저장 및 적용되었습니다!');
+                    } else {
+                        showToast('로고가 적용되었습니다.');
+                    }
+                } catch (err) {
+                    showToast('로고가 적용되었습니다.');
+                }
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        // 알림 설정 및 시계 감시 (20:55 / 20:59)
+        function initAlerts() {
+            const saved = localStorage.getItem(ALERT_KEY);
+            autoAlertsEnabled = saved === null ? true : saved === 'true';
+            const toggle = document.getElementById('alertEnabledToggle');
+            if (toggle) toggle.checked = autoAlertsEnabled;
+            updateAlertIcon();
+        }
+
+        function toggleAutoAlerts(enabled) {
+            autoAlertsEnabled = enabled;
+            localStorage.setItem(ALERT_KEY, String(enabled));
+            updateAlertIcon();
+            showToast(enabled ? '자동 알림이 켜졌습니다.' : '자동 알림이 꺼졌습니다.');
+        }
+
+        function updateAlertIcon() {
+            const icon = document.getElementById('alertBellIcon');
+            if (!icon) return;
+            icon.className = autoAlertsEnabled
+                ? 'ph-fill ph-bell-ringing text-xs text-emerald-500'
+                : 'ph-fill ph-bell-slash text-xs text-zinc-400';
+        }
+
+        function openAlertModal() { openModal('alertModal'); }
+
+        function requestNotifPermission() {
+            if (!('Notification' in window)) {
+                showToast('브라우저 알림을 지원하지 않습니다.');
+                return;
+            }
+            Notification.requestPermission().then(perm => {
+                showToast(perm === 'granted' ? '알림 권한이 허용되었습니다.' : '인앱 알림으로 표시됩니다.');
+            });
+        }
+
+        function checkScheduledAlerts() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const timeKey = `${hh}:${mm}`;
+
+            const clockEl = document.getElementById('liveClockText');
+            if (clockEl) clockEl.textContent = timeKey;
+
+            if (!autoAlertsEnabled || lastTriggeredMinute === timeKey) return;
+
+            if (timeKey === '20:55') {
+                lastTriggeredMinute = timeKey;
+                triggerParadeRestAlert(false);
+            } else if (timeKey === '20:59') {
+                lastTriggeredMinute = timeKey;
+                triggerPendingAlert(false);
+            }
+        }
+
+        function playChime() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.18);
+            } catch (e) {}
+        }
+
+        function showAlertNotification(title, body, iconClass) {
+            playChime();
+            document.getElementById('inAppAlertTitle').textContent = title;
+            document.getElementById('inAppAlertBody').textContent = body;
+            document.getElementById('inAppAlertIcon').innerHTML = `<i class="${iconClass}"></i>`;
+            openModal('inAppAlertModal');
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try { new Notification(title, { body }); } catch (e) {}
+            }
+        }
+
+        function triggerParadeRestAlert(isTest) {
+            showAlertNotification(
+                isTest ? '[테스트] 20:55 Parade-rest' : '20:55 Parade-rest',
+                '20:55입니다. Parade-rest 자세를 취하세요!',
+                'ph-fill ph-megaphone'
+            );
+        }
+
+        function triggerPendingAlert(isTest) {
+            const pending = roster.filter(m => m.status === 'absent');
+            const body = pending.length === 0
+                ? '현재 대기 인원이 없습니다. (전원 출석 또는 열외)'
+                : `20:59 기준 대기 인원 (${pending.length}명):\n${pending.map(m => `${m.name} (${computeRank(m)}·${m.role})`).join(', ')}`;
+            showAlertNotification(
+                isTest ? '[테스트] 20:59 대기 인원' : '20:59 대기 인원 명단',
+                body,
+                pending.length === 0 ? 'ph-fill ph-check-circle' : 'ph-fill ph-warning-circle'
+            );
+        }
+
+        function updateDateText() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+            const timeStr = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+            document.getElementById('currentDateText').textContent = `${dateStr} · ${timeStr} 기준`;
+        }
+
+        // 테마 관리
+        function initTheme() {
+            const saved = localStorage.getItem(THEME_KEY);
+            applyTheme(saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+        }
+
+        function applyTheme(theme) {
+            const html = document.documentElement;
+            const icon = document.getElementById('themeIcon');
+            if (theme === 'dark') {
+                html.classList.add('dark');
+                icon.className = 'ph-fill ph-sun text-sm text-amber-400';
+            } else {
+                html.classList.remove('dark');
+                icon.className = 'ph-fill ph-moon text-sm text-zinc-700';
+            }
+        }
+
+        function toggleTheme() {
+            const nextTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            localStorage.setItem(THEME_KEY, nextTheme);
+            applyTheme(nextTheme);
+        }
+
+        // 명단 로드/저장
+        function loadRoster() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        roster = parsed.map(m => ({
+                            ...m,
+                            dischargeDate: m.dischargeDate || computeExpectedDischargeDate(m.enlistDate || '2026-10-19')
+                        }));
+                        return;
+                    }
+                }
+            } catch (e) {}
+
+            roster = INITIAL_ROSTER.map((item, idx) => ({
+                id: Date.now() + idx + 1,
+                name: item.name,
+                role: item.role,
+                enlistDate: item.enlistDate,
+                dischargeDate: item.dischargeDate || computeExpectedDischargeDate(item.enlistDate),
+                status: 'absent',
+                reason: ''
+            }));
+            saveRoster();
+        }
+
+        function saveRoster() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(roster)); } catch (e) {}
+        }
+
+        // 상태 순환: 대기 -> 출석 -> 열외 -> 대기
+        function cycleStatus(id) {
+            if (isManageMode || isReorderMode) return;
+            const member = roster.find(m => m.id === id);
+            if (!member) return;
+
+            if (member.status === 'absent') {
+                member.status = 'present';
+            } else if (member.status === 'present') {
+                member.status = 'excused';
+            } else {
+                member.status = 'absent';
+                member.reason = '';
+            }
+            saveRoster();
+            renderRoster();
+        }
+
+        // 인원 순서 변경 (모바일 화살표 + PC 드래그 앤 드롭)
+        function moveMember(index, delta) {
+            const targetIndex = index + delta;
+            if (targetIndex < 0 || targetIndex >= roster.length) return;
+            const temp = roster[index];
+            roster[index] = roster[targetIndex];
+            roster[targetIndex] = temp;
+            saveRoster();
+            renderRoster();
+        }
+
+        function handleDragStart(e, index) {
+            if (!isReorderMode) return;
+            dragSrcIndex = index;
+            e.currentTarget.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(index));
+        }
+
+        function handleDragOver(e) {
+            if (!isReorderMode) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleDrop(e, targetIndex) {
+            if (!isReorderMode) return;
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            if (dragSrcIndex === null || dragSrcIndex === targetIndex) return;
+            const [moved] = roster.splice(dragSrcIndex, 1);
+            roster.splice(targetIndex, 0, moved);
+            dragSrcIndex = null;
+            saveRoster();
+            renderRoster();
+            showToast('순서가 변경되었습니다.');
+        }
+
+        function handleDragEnd(e) {
+            e.currentTarget.classList.remove('dragging');
+            document.querySelectorAll('.member-card').forEach(c => c.classList.remove('drag-over'));
+            dragSrcIndex = null;
+        }
+
+        // 화면 렌더링
+        function renderRoster() {
+            const grid = document.getElementById('rosterGrid');
+            const emptyState = document.getElementById('emptyState');
+            const now = new Date();
+
+            const total = roster.length;
+            const presentCount = roster.filter(m => m.status === 'present').length;
+            const excusedCount = roster.filter(m => m.status === 'excused').length;
+            const absentCount = roster.filter(m => m.status === 'absent').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statPresent').textContent = presentCount;
+            document.getElementById('statExcused').textContent = excusedCount;
+            document.getElementById('statAbsent').textContent = absentCount;
+
+            // 출석률 = 출석 / (총원 - 열외) * 100
+            const activeTotal = total - excusedCount;
+            const attendancePct = total === 0
+                ? 0
+                : (activeTotal <= 0 ? 100 : Math.min(100, Math.round((presentCount / activeTotal) * 100)));
+
+            document.getElementById('progressPresent').style.width = `${attendancePct}%`;
+            document.getElementById('progressText').textContent = `${attendancePct}%`;
+
+            if (total === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            grid.innerHTML = roster.map((member, index) => {
+                const rank = computeRank(member, now);
+                const rankBadgeClass = getRankBadgeStyle(rank);
+                const isPresent = member.status === 'present';
+                const isExcused = member.status === 'excused';
+
+                let cardStyle = 'bg-white dark:bg-card-dark border-zinc-200/80 dark:border-zinc-800';
+                let dotStyle = 'bg-rose-500';
+                let rightAction = '';
+
+                if (isPresent) {
+                    cardStyle = 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30';
+                    dotStyle = 'bg-emerald-500';
+                } else if (isExcused) {
+                    cardStyle = 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/30';
+                    dotStyle = 'bg-amber-400';
+                    if (!isReorderMode && !isManageMode) {
+                        rightAction = `<button onclick="event.stopPropagation(); openReasonModal(${member.id})" class="px-1.5 py-0.5 rounded-md bg-amber-200/80 dark:bg-amber-500/30 text-amber-900 dark:text-amber-200 text-[10px] font-bold truncate max-w-[64px]">${escapeHtml(member.reason || '사유')}</button>`;
+                    }
+                }
+
+                const reorderControls = isReorderMode
+                    ? `<div class="flex items-center gap-0.5 shrink-0">
+                           <button onclick="event.stopPropagation(); moveMember(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="w-5 h-5 rounded-md bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center disabled:opacity-30" title="위로"><i class="ph-bold ph-arrow-up text-[10px]"></i></button>
+                           <button onclick="event.stopPropagation(); moveMember(${index}, 1)" ${index === total - 1 ? 'disabled' : ''} class="w-5 h-5 rounded-md bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center disabled:opacity-30" title="아래로"><i class="ph-bold ph-arrow-down text-[10px]"></i></button>
+                       </div>`
+                    : '';
+
+                const manageControls = isManageMode
+                    ? `<div class="flex items-center gap-1 shrink-0">
+                           <button onclick="event.stopPropagation(); openEditMemberModal(${member.id})" class="w-5 h-5 rounded-full bg-indigo-500 text-white flex items-center justify-center" title="수정"><i class="ph-bold ph-pencil-simple text-[10px]"></i></button>
+                           <button onclick="event.stopPropagation(); deleteMember(${member.id})" class="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center" title="삭제"><i class="ph-bold ph-x text-[10px]"></i></button>
+                       </div>`
+                    : '';
+
+                const dragHandle = isReorderMode
+                    ? `<i class="ph-bold ph-dots-six-vertical text-zinc-400 text-xs shrink-0 cursor-grab"></i>`
+                    : `<span class="w-2 h-2 rounded-full shrink-0 ${dotStyle}"></span>`;
+
+                const dragAttrs = isReorderMode
+                    ? `draggable="true" ondragstart="handleDragStart(event, ${index})" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, ${index})" ondragend="handleDragEnd(event)"`
+                    : '';
+
+                return `
+                    <div ${dragAttrs} onclick="cycleStatus(${member.id})" class="member-card flex items-center justify-between gap-1 px-2.5 py-2 rounded-2xl border shadow-sm ${isReorderMode ? 'cursor-grab' : 'cursor-pointer'} ${cardStyle}">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                ${dragHandle}
+                                <span class="text-[13px] font-extrabold text-zinc-900 dark:text-zinc-100 truncate">${escapeHtml(member.name)}</span>
+                                <span class="px-1 py-[1px] rounded text-[9px] font-extrabold border shrink-0 leading-tight ${rankBadgeClass}">${rank}</span>
+                            </div>
+                            <div class="pl-3.5 text-[10px] font-semibold tracking-tight text-zinc-500 dark:text-zinc-400 truncate mt-0.5">${escapeHtml(member.role || 'HHC')}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${rightAction}
+                            ${reorderControls}
+                            ${manageControls}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 모드 토글 (순서 편집 / 관리)
+        function toggleReorderMode() {
+            isReorderMode = !isReorderMode;
+            if (isReorderMode) isManageMode = false;
+            document.getElementById('reorderBanner').classList.toggle('hidden', !isReorderMode);
+            document.getElementById('manageBanner').classList.toggle('hidden', !isManageMode);
+            document.getElementById('reorderBtnText').textContent = isReorderMode ? '완료' : '순서 편집';
+            document.getElementById('manageBtnText').textContent = isManageMode ? '완료' : '관리';
+            renderRoster();
+        }
+
+        function toggleManageMode() {
+            isManageMode = !isManageMode;
+            if (isManageMode) isReorderMode = false;
+            document.getElementById('manageBanner').classList.toggle('hidden', !isManageMode);
+            document.getElementById('reorderBanner').classList.toggle('hidden', !isReorderMode);
+            document.getElementById('manageBtnText').textContent = isManageMode ? '완료' : '관리';
+            document.getElementById('reorderBtnText').textContent = isReorderMode ? '완료' : '순서 편집';
+            renderRoster();
+        }
+
+        // 인원 추가 / 수정 모달
+        function openAddModal() {
+            currentEditingMemberId = null;
+            manualDischargeOverride = false;
+            const defaultEnlist = '2026-10-19';
+            document.getElementById('memberFormTitle').textContent = '새 인원 추가';
+            document.getElementById('formMemberName').value = '';
+            document.getElementById('formMemberRole').value = 'S-3';
+            document.getElementById('formMemberEnlistDate').value = defaultEnlist;
+            document.getElementById('formMemberDischargeDate').value = computeExpectedDischargeDate(defaultEnlist);
+            updateFormRankPreview();
+            openModal('memberFormModal');
+            setTimeout(() => document.getElementById('formMemberName').focus(), 100);
+        }
+
+        function openEditMemberModal(id) {
+            const member = roster.find(m => m.id === id);
+            if (!member) return;
+            currentEditingMemberId = id;
+            manualDischargeOverride = true;
+            const enlistDate = member.enlistDate || '2026-10-19';
+            document.getElementById('memberFormTitle').textContent = '인원 정보 수정';
+            document.getElementById('formMemberName').value = member.name;
+            document.getElementById('formMemberRole').value = member.role || '';
+            document.getElementById('formMemberEnlistDate').value = enlistDate;
+            document.getElementById('formMemberDischargeDate').value = member.dischargeDate || computeExpectedDischargeDate(enlistDate);
+            updateFormRankPreview();
+            openModal('memberFormModal');
+        }
+
+        function onFormDatesChange(isManualDischarge) {
+            if (isManualDischarge) {
+                manualDischargeOverride = true;
+            } else {
+                const enlistDate = document.getElementById('formMemberEnlistDate').value;
+                if (enlistDate && !manualDischargeOverride) {
+                    document.getElementById('formMemberDischargeDate').value = computeExpectedDischargeDate(enlistDate);
+                }
+            }
+            updateFormRankPreview();
+        }
+
+        function updateFormRankPreview() {
+            const enlistDate = document.getElementById('formMemberEnlistDate').value || '2026-10-19';
+            const dischargeDate = document.getElementById('formMemberDischargeDate').value || computeExpectedDischargeDate(enlistDate);
+            const rank = computeRank({ enlistDate, dischargeDate });
+            const badge = document.getElementById('formRankPreview');
+            if (badge) {
+                badge.textContent = rank;
+                badge.className = `px-2 py-0.5 rounded text-[11px] font-extrabold border ${getRankBadgeStyle(rank)}`;
+            }
+        }
+
+        function saveMemberForm() {
+            const rawName = document.getElementById('formMemberName').value.trim();
+            const role = document.getElementById('formMemberRole').value.trim().toUpperCase() || 'HHC';
+            const enlistDate = document.getElementById('formMemberEnlistDate').value || '2026-10-19';
+            const dischargeDate = document.getElementById('formMemberDischargeDate').value || computeExpectedDischargeDate(enlistDate);
+            if (!rawName) return;
+
+            if (currentEditingMemberId !== null) {
+                const member = roster.find(m => m.id === currentEditingMemberId);
+                if (member) {
+                    member.name = rawName;
+                    member.role = role;
+                    member.enlistDate = enlistDate;
+                    member.dischargeDate = dischargeDate;
+                }
+                showToast('인원 정보가 수정되었습니다.');
+            } else {
+                const names = rawName.split(',').map(n => n.trim()).filter(Boolean);
+                names.forEach((name, idx) => {
+                    roster.push({
+                        id: Date.now() + idx + Math.random(),
+                        name, role, enlistDate, dischargeDate,
+                        status: 'absent', reason: ''
+                    });
+                });
+                showToast(`${names.length}명이 추가되었습니다.`);
+            }
+            saveRoster();
+            renderRoster();
+            closeModal('memberFormModal');
+        }
+
+        function deleteMember(id) {
+            roster = roster.filter(m => m.id !== id);
+            saveRoster();
+            renderRoster();
+            showToast('인원이 삭제되었습니다.');
+        }
+
+        // 열외 사유 모달
+        function openReasonModal(id) {
+            const member = roster.find(m => m.id === id);
+            if (!member) return;
+            currentReasonId = id;
+            document.getElementById('reasonMemberName').textContent = member.name;
+            document.getElementById('reasonInput').value = member.reason || '';
+            openModal('reasonModal');
+            setTimeout(() => document.getElementById('reasonInput').focus(), 100);
+        }
+
+        function setQuickReason(reason) {
+            document.getElementById('reasonInput').value = reason;
+        }
+
+        function saveReason() {
+            if (currentReasonId === null) return;
+            const member = roster.find(m => m.id === currentReasonId);
+            if (member) {
+                member.reason = document.getElementById('reasonInput').value.trim();
+                saveRoster();
+                renderRoster();
+            }
+            closeModal('reasonModal');
+            showToast('열외 사유가 저장되었습니다.');
+        }
+
+        // TimeTree 일정 불러오기 (스크린샷 AI 분석 + 텍스트)
+        function openTimeTreeModal() {
+            document.getElementById('timeTreeInput').value = '';
+            document.getElementById('targetDateInput').value = new Date().toISOString().split('T')[0];
+            clearScreenshot();
+            switchTimeTreeTab('image');
+            openModal('timeTreeModal');
+        }
+
+        function switchTimeTreeTab(tab) {
+            const imgTab = document.getElementById('timeTreeImageTab');
+            const txtTab = document.getElementById('timeTreeTextTab');
+            const imgBtn = document.getElementById('tabImageBtn');
+            const txtBtn = document.getElementById('tabTextBtn');
+
+            if (tab === 'image') {
+                imgTab.classList.remove('hidden');
+                txtTab.classList.add('hidden');
+                imgBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm transition';
+                txtBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-zinc-500 dark:text-zinc-400 transition';
+            } else {
+                imgTab.classList.add('hidden');
+                txtTab.classList.remove('hidden');
+                txtBtn.className = 'py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-zinc-700 text-zinc-900 dark:text-white shadow-sm transition';
+                imgBtn.className = 'py-1.5 rounded-lg text-xs font-bold text-zinc-500 dark:text-zinc-400 transition';
+            }
+        }
+
+        function handleScreenshotUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            uploadedImageMime = file.type || 'image/jpeg';
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const dataUrl = e.target.result;
+                document.getElementById('screenshotPreviewImg').src = dataUrl;
+                document.getElementById('screenshotPreviewWrap').classList.remove('hidden');
+                uploadedImageBase64 = dataUrl.split(',')[1];
+                document.getElementById('analyzeBtn').disabled = false;
+                document.getElementById('aiResultWrap').classList.add('hidden');
+                document.getElementById('applyAiBtn').classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearScreenshot() {
+            uploadedImageBase64 = '';
+            document.getElementById('screenshotInput').value = '';
+            document.getElementById('screenshotPreviewWrap').classList.add('hidden');
+            document.getElementById('aiResultWrap').classList.add('hidden');
+            document.getElementById('applyAiBtn').classList.add('hidden');
+            document.getElementById('analyzeBtn').disabled = true;
+            detectedSchedules = [];
+        }
+
+        async function analyzeScreenshotWithAI() {
+            if (!uploadedImageBase64) return;
+            const targetDate = document.getElementById('targetDateInput').value;
+            const rosterNames = roster.map(m => m.name).join(', ');
+            const loading = document.getElementById('aiLoading');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+
+            loading.classList.remove('hidden');
+            analyzeBtn.disabled = true;
+
+            const prompt = `이 이미지는 부대 공유 달력(TimeTree) 스크린샷입니다.
+기준 날짜: ${targetDate}
+부대 명단: ${rosterNames}
+
+스크린샷에서 기준 날짜에 해당하는 열외 인원 이름과 사유(휴가, 컴펜, 지역대 당직, CQ, 외진, 파견 등)를 추출하세요.
+반드시 아래 JSON 형식으로만 응답하세요:
+{"detectedDate": "${targetDate}", "items": [{"name": "홍길동", "reason": "휴가"}]}`;
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            try {
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            { inlineData: { mimeType: uploadedImageMime, data: uploadedImageBase64 } }
+                        ]
+                    }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '{"items":[]}';
+                const parsed = JSON.parse(rawText);
+                const list = Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed) ? parsed : []);
+
+                document.getElementById('aiDetectedDateBadge').textContent = parsed.detectedDate || targetDate;
+                detectedSchedules = list.map((item, idx) => ({
+                    id: idx,
+                    name: (item.name || '').trim(),
+                    reason: (item.reason || '열외').trim(),
+                    checked: true
+                }));
+                renderDetectedSchedules();
+            } catch (e) {
+                showToast('AI 분석 중 오류가 발생했습니다.');
+            } finally {
+                loading.classList.add('hidden');
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        function renderDetectedSchedules() {
+            const wrap = document.getElementById('aiResultWrap');
+            const list = document.getElementById('aiResultList');
+            const countEl = document.getElementById('aiMatchCount');
+            const applyBtn = document.getElementById('applyAiBtn');
+
+            const checkedCount = detectedSchedules.filter(d => d.checked).length;
+            countEl.textContent = checkedCount;
+            wrap.classList.remove('hidden');
+
+            if (detectedSchedules.length === 0) {
+                list.innerHTML = `<div class="text-xs text-zinc-400 text-center py-2">추출된 열외 인원이 없습니다.</div>`;
+                applyBtn.classList.add('hidden');
+                return;
+            }
+
+            list.innerHTML = detectedSchedules.map((item, idx) => `
+                <label class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 cursor-pointer">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="detectedSchedules[${idx}].checked = this.checked; renderDetectedSchedules();" class="w-4 h-4 accent-amber-500">
+                        <span class="text-xs font-bold text-zinc-900 dark:text-white">${escapeHtml(item.name)}</span>
+                        <span class="px-1.5 py-0.5 rounded-md bg-amber-200/80 dark:bg-amber-500/30 text-amber-900 dark:text-amber-300 text-[10px] font-bold">${escapeHtml(item.reason)}</span>
+                    </div>
+                </label>
+            `).join('');
+
+            applyBtn.classList.toggle('hidden', checkedCount === 0);
+        }
+
+        function applyDetectedSchedule() {
+            let applied = 0;
+            detectedSchedules.filter(item => item.checked).forEach(item => {
+                const member = roster.find(m => m.name === item.name);
+                if (member) {
+                    member.status = 'excused';
+                    member.reason = item.reason;
+                    applied++;
+                }
+            });
+            saveRoster();
+            renderRoster();
+            closeModal('timeTreeModal');
+            showToast(`${applied}명의 열외가 적용되었습니다.`);
+        }
+
+        function applyTimeTreeSchedule() {
+            const text = document.getElementById('timeTreeInput').value.trim();
+            if (!text) return;
+
+            const keywords = ['지역대 당직', '휴가', '컴펜', 'CQ', '외진', '파견', '당직', '근무', '외박', '입원', '교육', '훈련', '연가', '병가', '공가'];
+            const lines = text.split(/\n|\//);
+            let matchedCount = 0;
+
+            lines.forEach(line => {
+                let detectedReason = '열외';
+                for (const kw of keywords) {
+                    if (line.includes(kw)) {
+                        detectedReason = kw;
+                        break;
+                    }
+                }
+                roster.forEach(member => {
+                    if (line.includes(member.name)) {
+                        member.status = 'excused';
+                        member.reason = detectedReason === '열외' ? (member.reason || '일정') : detectedReason;
+                        matchedCount++;
+                    }
+                });
+            });
+
+            saveRoster();
+            renderRoster();
+            closeModal('timeTreeModal');
+            showToast(matchedCount > 0 ? `${matchedCount}명의 열외가 자동 적용되었습니다.` : '일치하는 이름을 찾지 못했습니다.');
+        }
+
+        // 초기화
+        function openResetModal() { openModal('resetModal'); }
+
+        function resetAllStatuses(status) {
+            roster.forEach(m => {
+                m.status = status;
+                if (status !== 'excused') m.reason = '';
+            });
+            saveRoster();
+            renderRoster();
+            closeModal('resetModal');
+            showToast(status === 'present' ? '전원 출석으로 초기화되었습니다.' : '전원 대기로 초기화되었습니다.');
+        }
+
+        // 카카오톡 보고 양식 복사
+        function copyReport() {
+            updateDateText();
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short' });
+            const timeStr = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+            const total = roster.length;
+            const present = roster.filter(m => m.status === 'present');
+            const excused = roster.filter(m => m.status === 'excused');
+            const absent = roster.filter(m => m.status === 'absent');
+
+            const excusedText = excused.length > 0
+                ? excused.map(m => m.reason ? `${m.name}(${m.reason})` : m.name).join(', ')
+                : '없음';
+            const absentText = absent.length > 0
+                ? absent.map(m => m.name).join(', ')
+                : '없음';
+
+            const activeTotal = total - excused.length;
+            const attendancePct = total === 0 ? 0 : (activeTotal <= 0 ? 100 : Math.min(100, Math.round((present.length / activeTotal) * 100)));
+
+            const report = `[2CAB HHC 인원보고] ${dateStr} ${timeStr}
+• 총원: ${total}명
+• 현재원: ${present.length}명 (${attendancePct}%)
+• 열외: ${excused.length}명
+• 대기: ${absent.length}명
+
+[열외자] ${excusedText}
+[대기자] ${absentText}`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = report;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('보고 내용이 복사되었습니다!');
+            } catch (err) {
+                showToast('복사에 실패했습니다.');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2200);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+    </script>
+</body>
+</html>
